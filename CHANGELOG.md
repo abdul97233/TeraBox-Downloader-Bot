@@ -4,6 +4,20 @@ All notable changes to the TeraBox Downloader Bot.
 
 ---
 
+## v3.10.1 — Auto-Restart After Crash / Reboot (2026-11-26)
+
+### Bot no longer stays offline
+- **New `deploy/install-service.sh`** — installs the bot as a systemd service (`terabox-bot`):
+  - `Restart=always` + `RestartSec=5` → back online ~5s after a crash, OOM kill or VPS reboot
+  - `StartLimitIntervalSec=0` → systemd never gives up retrying
+  - stdout/stderr appended to `bot.log` → `/logs` keeps working
+  - Stops only the manually-started bot for this repo (safe for other services)
+- **New `deploy/watchdog.sh`** — cron fallback (`* * * * *`) for hosts without systemd; automatically does nothing when the systemd unit is installed (no duplicate bots)
+- `setup.sh` and the `/logs` empty-file hint now point to the installer
+- Compatible with `/update` (`os.execl` keeps the same PID, service stays active)
+
+---
+
 ## v3.10 — Queue Deleted: Direct Sequential Downloads (2026-10-20)
 
 ### Download Queue — Removed Entirely

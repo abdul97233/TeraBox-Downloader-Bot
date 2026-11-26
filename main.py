@@ -4297,7 +4297,7 @@ async def get_logs(m: UpdateNewMessage):
                 return await m.reply("Log file is empty.")
             logs = "".join(lines[-count:])
         else:
-            return await m.reply("No log file found. Bot must run with:\n`nohup python -u main.py > bot.log 2>&1 &`")
+            return await m.reply("No log file found. Install auto-restart once:\n`sudo bash deploy/install-service.sh`\nThen logs are written to `bot.log` automatically.")
     except Exception as e:
         return await m.reply(f"Error reading logs: `{e}`")
 

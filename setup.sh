@@ -22,4 +22,9 @@ pip install -r requirements.txt -q
 mkdir -p downloads
 
 echo "=== Setup Complete ==="
-echo "Run the bot with: nohup python -u main.py > bot.log 2>&1 &"
+echo ""
+echo "RECOMMENDED — install auto-restart (bot comes back after crash/reboot):"
+echo "  sudo bash deploy/install-service.sh"
+echo ""
+echo "Or run manually (no auto-restart):"
+echo "  nohup python -u main.py > bot.log 2>&1 &"
