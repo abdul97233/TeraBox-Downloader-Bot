@@ -67,6 +67,11 @@ Forwards to you instantly
 
 ### Premium System
 - Time-based expiry (1d, 2d, 3d, 7d, 1w, 1m, unlimited)
+- **Default plans:** 10 days — ₹40 · 15 days — ₹60 · 1 month — ₹99 (admin-customizable)
+- **Payments:** 🇮🇳 India (UPI, Google Pay, PhonePe, Paytm) · 🇳🇵 Nepal (eSewa, Khalti, IME Pay)
+- **Purchase flow:** `/plan` → choose a plan → contact **@abdul97233** with the payment screenshot
+- Decorative plan card in **English, Hindi, and Nepali** with instant language switching
+- Free-user hourly limit is configurable from the admin panel (0 = unlimited)
 - Gift card system with duration and auto-redeem buttons
 - 1 GC per user per premium cycle
 - Unlimited downloads, no size limit, multi-file
@@ -132,7 +137,7 @@ Forwards to you instantly
 
 | Feature | Free | Premium |
 |---------|:----:|:-------:|
-| Downloads | 10/hour | Unlimited |
+| Downloads | 10/hour (configurable) | Unlimited |
 | Files per link | 1 | All |
 | File size limit | 500MB | Unlimited |
 | Multi-file | ❌ | ✅ |
@@ -155,7 +160,7 @@ Forwards to you instantly
 | `/help` | Show commands |
 | `/info` | Your profile & plan |
 | `/id` | Your user ID |
-| `/plan` | View premium plans |
+| `/plan` | Decorative plans + purchase button |
 | `/mystatus` | Your premium/tag/stats |
 | `/mystats` | Personal download statistics |
 | `/history` | Your download history |
@@ -181,9 +186,19 @@ Forwards to you instantly
 | `/finduser <id>` | Lookup user status/premium/tag |
 | `/ban <id>` | Ban a user |
 | `/unban <id>` | Unban a user |
+| `/premium` | Premium & free-user management panel |
 | `/addpremium <id> <days>` | Grant premium |
 | `/delpremium <id>` | Revoke premium |
 | `/renew <id> <days>` | Extend premium |
+| `/planprice <days> <₹>` | Change plan price |
+| `/planadd <days> <₹>` | Add/update a plan |
+| `/planremove <days>` | Remove a plan |
+| `/planlabel <days> EN \| HI \| NE` | Set plan labels |
+| `/planbadge <days> EN \| HI \| NE` | Set plan badges |
+| `/planreset` | Reset plans to defaults |
+| `/planpreview` | Preview the plan card |
+| `/setplan <text>` | Custom full plan card |
+| `/setplanreset` | Clear custom plan text |
 | `/masstag <id1,id2,...> <tag>` | Tag multiple users |
 | `/untag <id1,id2,...>` | Remove tags |
 | `/gcheck <code>` | Validate a gift card |
@@ -217,6 +232,9 @@ Forwards to you instantly
 | `/removeforce <type> <@chat>` | Remove force channel/group |
 | `/maxfiles <n>` | Set file limit |
 | `/setcooldown <s>` | Set cooldown |
+| `/setlimit free\|premium <n>` | Set hourly download limits |
+| `/userlimit <id> <n>` | Custom per-user hourly limit (0 = unlimited) |
+| `/showlimit [id]` | Show current limits |
 | `/setplan <text>` | Update plan text |
 | `/announce <min> <msg>` | Scheduled broadcast |
 | `/setapi [add\|remove\|edit ...]` | Manage API endpoints (load balancer) |
@@ -368,6 +386,7 @@ TeraBox-Downloader-Bot/
 │   ├── maintenance.py   # /maintenance, /logrotate, /setapi, /reloadconfig
 │   ├── media.py         # /mp3, /compress (bitrate/resolution menus)
 │   ├── mystats.py       # /mystats
+│   ├── plans.py         # /plan, purchase flow, premium/free-limit admin panels
 │   ├── redeem_core.py   # Shared gift card redeem logic
 │   ├── referral.py      # /referral, /refstats, expiry reminders
 │   ├── user_status.py   # /mystatus text builder

@@ -4,6 +4,47 @@ All notable changes to the TeraBox Downloader Bot.
 
 ---
 
+## v3.11 — Premium Plans, Purchase Flow & User Management (2026-11-27)
+
+### Premium Plans (decorative, multilingual)
+- New `/plan` card in **English, Hindi, and Nepali** with instant language buttons.
+- Default pricing: **10 days — ₹40**, **15 days — ₹60**, **1 month — ₹99**.
+- Plans are stored in Redis (`plan_config`) and fully admin-customizable.
+- Each plan has its own **Buy** button; the purchase card shows the price, duration, benefits, and payment methods.
+- **Payments accepted from India & Nepal** — UPI, Google Pay, PhonePe, Paytm, eSewa, Khalti, IME Pay.
+- Purchase contact: **@abdul97233** (direct URL button on the card).
+- Free users now see **Upgrade Premium** / **View Plans** buttons on:
+  - hourly rate-limit messages
+  - max-files-per-link errors
+  - 500 MB file-size errors
+
+### Free & Premium User Management
+- New `/premium` admin panel with buttons:
+  - **Free Hourly Limit** — quick-set 0/1/3/5/10/20/50/100 (0 = unlimited)
+  - **Premium Users** — live list with remaining time + one-tap revoke
+  - **Plans & Prices** — current plan overview and customization commands
+  - **Overview** — total/premium/free users, limits, cooldown, plan count
+- Free hourly limit is **persisted in Redis** and survives restarts and `/update`.
+- `/setlimit`, `/userlimit`, `/showlimit` still work; `0` correctly means unlimited.
+- Premium grant/revoke/renew commands (`/pre`, `/de`, `/addpremium`, `/delpremium`, `/renew`) unchanged.
+
+### Plan Customization Commands (admin)
+- `/planprice <days> <₹>` — change a plan's price
+- `/planadd <days> <₹>` — add or update a plan
+- `/planremove <days>` — remove a plan (at least one remains)
+- `/planlabel <days> EN | HI | NE` — set plan labels
+- `/planbadge <days> EN | HI | NE` — set plan badges
+- `/planreset` — restore default plans + clear custom text
+- `/planpreview` — preview the card exactly as users see it
+- `/setplan <text>` — full custom card override (existing)
+- `/setplanreset` — clear the custom override
+
+### Fixed
+- Free limit `0` (unlimited) no longer triggers the hourly rate-limit message.
+- Custom per-user limit `0` is correctly treated as unlimited.
+
+---
+
 ## v3.10.1 — Auto-Restart After Crash / Reboot (2026-11-26)
 
 ### Bot no longer stays offline

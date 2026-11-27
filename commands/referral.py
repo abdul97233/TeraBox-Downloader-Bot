@@ -327,10 +327,15 @@ def register(bot, ctx):
     @bot.on(events.CallbackQuery(data=b"renew_info"))
     async def _renew_info(e):
         try:
-            await e.answer("See plans below.", alert=False)
+            await e.answer("Choose a plan below.", alert=False)
         except Exception:
             pass
         try:
-            await e.reply("⭐ Renew Premium\n\nUse /plan to check plans or contact an admin to renew.")
+            await e.reply(
+                "⭐ **Renew Premium**\n\n"
+                "Choose a plan below, then contact @abdul97233 to purchase.",
+                parse_mode="markdown",
+                buttons=[[Button.inline("📋 View Plans", data="plan_show")]],
+            )
         except Exception:
             pass

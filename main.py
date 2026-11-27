@@ -33,6 +33,25 @@ if "MAX_FILES_PER_REQUEST" not in globals():
     MAX_FILES_PER_REQUEST = 10
 if "DOWNLOAD_COOLDOWN_SECONDS" not in globals():
     DOWNLOAD_COOLDOWN_SECONDS = 10
+
+
+def apply_free_download_limit(value):
+    """Set the global free hourly download limit (0 = unlimited)."""
+    global FREE_DOWNLOAD_LIMIT
+    value = int(value)
+    FREE_DOWNLOAD_LIMIT = value
+    try:
+        import config
+        config.FREE_DOWNLOAD_LIMIT = value
+    except Exception:
+        pass
+    try:
+        db.set("free_download_limit", value)
+    except Exception:
+        pass
+    return value
+
+
 from tools import (
     add_watermark,
     bytesio_from_file,
@@ -71,6 +90,14 @@ db = redis.Redis(
     password=PASSWORD,
     decode_responses=True,
 )
+
+# Persisted free hourly limit (survives restarts + /update)
+try:
+    _saved_free_limit = db.get("free_download_limit")
+    if _saved_free_limit is not None:
+        apply_free_download_limit(int(_saved_free_limit))
+except Exception:
+    pass
 
 # Persisted storage-chat override (/setstorage) — survives restarts + /update.
 CHAT_ID_DEFAULT = PRIVATE_CHAT_ID
@@ -400,6 +427,10 @@ def _main_menu_buttons(uid):
             Button.inline("🎁 Redeem Card", data="menu_redeem"),
         ],
     ]
+    if not is_premium_user(uid) and not is_admin(uid):
+        rows.append([
+            Button.url("🛒 Buy Premium — @abdul97233", "https://t.me/abdul97233")
+        ])
     if is_adm:
         rows.append([Button.inline("⚙️ Admin Panel", data="menu_admin")])
     rows += [
@@ -1064,6 +1095,7 @@ Simply send me a **TeraBox link** and I'll download the video for you instantly.
 
 ⚡ Free: {free_limit} downloads/hour
 ⭐ Premium: Unlimited + no limits
+🛒 Buy Premium: @abdul97233
 
 Choose an option below 👇
 """
@@ -1227,46 +1259,30 @@ async def cb_history(e):
 
 @bot.on(events.CallbackQuery(data=b"menu_premium"))
 async def cb_premium(e):
+    from commands.plans import load_plans, build_plan_card, plan_buttons
+
     user_id = e.sender_id
-    if is_premium_user(user_id):
-        rem = get_premium_remaining(user_id)
-        if rem > 9000000:
-            status = "♾️ **Permanent Premium**"
-        else:
-            days = rem // 86400
-            hours = (rem % 86400) // 3600
-            status = f"⏰ **Active** — {days}d {hours}h remaining"
-    else:
-        status = "🆓 **Free Plan**"
-
-    text = f"""
-┏━━━━━━━━━━━━━━━━━⍟
-┃  ⭐ 𝐏𝐫𝐞𝐦𝐢𝐮𝐦
-┗━━━━━━━━━━━━━━━━━━━━━⍟
-
-**Your Status:** {status}
-
-**Free Plan:**
-• 10 downloads/hour
-• Single file only
-• 500MB size limit
-
-**Premium Plan:**
-• ✅ Unlimited downloads
-• ✅ Multi-file support
-• ✅ No size limit
-• ✅ Priority speed
-• ✅ Custom thumbnail
-• ✅ Folder download
-
-👥 Earn free Premium: /ref
-Contact @abdul97233 to purchase.
-"""
-    buttons = [
-        [Button.inline("🎁 Redeem Gift Card", data="menu_redeem")],
-        [Button.inline("◀️ Back", data="menu_main")],
-    ]
-    await e.edit(text, parse_mode="markdown", buttons=buttons)
+    plans = load_plans(db)
+    lang = get_lang(user_id)
+    try:
+        used = int(db.get(f"check_{user_id}") or 0)
+    except Exception:
+        used = 0
+    try:
+        custom = db.get("custom_plan_text")
+    except Exception:
+        custom = None
+    text = build_plan_card(
+        lang=lang,
+        plans=plans,
+        free_limit=FREE_DOWNLOAD_LIMIT,
+        used=used,
+        premium=is_premium_user(user_id),
+        remaining=get_premium_remaining(user_id),
+        custom_text=custom,
+    )
+    await e.edit(text, parse_mode="markdown", link_preview=False,
+                 buttons=plan_buttons(plans, lang))
 
 
 @bot.on(events.CallbackQuery(data=b"menu_redeem"))
@@ -1565,7 +1581,9 @@ async def cb_admin_premium(e):
 ┃  ⭐ 𝐏𝐫𝐞𝐦𝐢𝐮𝐦 𝐌𝐚𝐧𝐚𝐠𝐞𝐦𝐞𝐧𝐭
 ┗━━━━━━━━━━━━━━━━━━━━━⍟
 
-**Commands:**
+**Quick actions are below.** Full panel: `/premium`
+
+**User commands:**
 `/pre <user_id> <duration>` — Promote
 `/de <user_id>` — Demote
 `/premium_users` — List all
@@ -1576,9 +1594,26 @@ async def cb_admin_premium(e):
 `/finduser <id>` — Lookup user
 `/userstats [id]` — Download stats
 
+**Plan commands:**
+`/planprice <days> <₹>` — Change price
+`/planadd <days> <₹>` — Add/update plan
+`/planremove <days>` — Remove plan
+`/planlabel <days> EN | HI | NE` — Labels
+`/planbadge <days> EN | HI | NE` — Badges
+`/planreset` — Reset plans
+`/setplan <text>` — Custom plan text
+`/setplanreset` — Clear custom text
+
 **Duration:** 1d, 2d, 3d, 5d, 7d, 1w, 2w, 1m, unlimited
 """
-    buttons = [[Button.inline("◀️ Back", data="menu_admin")]]
+    buttons = [
+        [Button.inline("🆓 Free Hourly Limit", data="planfl"),
+         Button.inline("👥 Premium Users", data="planusers")],
+        [Button.inline("💳 Plans & Prices", data="planplans"),
+         Button.inline("📊 Overview", data="planstats")],
+        [Button.inline("📋 Preview Plan Card", data="plan_show")],
+        [Button.inline("◀️ Back", data="menu_admin")],
+    ]
     await e.edit(text, parse_mode="markdown", buttons=buttons)
 
 
@@ -1843,34 +1878,8 @@ async def remove(m: UpdateNewMessage):
         await m.reply(f"{user_id} is not in the list.")
         
 
-# Define /plan command to display premium plans and payment methods
-@bot.on(
-    events.NewMessage(
-        pattern="/plan",
-        incoming=True,
-        outgoing=False,
-    )
-)
-async def display_plan(m: UpdateNewMessage):
-    plan_text = """
-┏━━━━━━━━━━━━━━━━━⍟
-┃ 𝐓𝐄𝐑𝐀 𝐁𝐎𝐗 𝐁𝐎𝐓
-┗━━━━━━━━━━━━━━━━━━━━━⍟
-
-🌟 **Free Plan**
-• 10 downloads/hour
-• Single file only
-• 500MB size limit
-
-⚡ **Premium Plan**
-• Unlimited downloads
-• Multi-file support
-• No size limit
-• Priority speed
-
-Contact @abdul97233 for premium.
-"""
-    await m.reply(plan_text, parse_mode="markdown")
+# /plan — decorative premium plans + purchase flow now live in
+# commands/plans.py (registered at the bottom of this file).
 
 # ==================== /pre — PROMOTE WITH DURATION ====================
 # Usage: /pre <user_id> <duration>
@@ -2241,14 +2250,18 @@ async def handle_message(m: Message, chained: bool = False):
     # Free user rate limit (configurable)
     # Owner and premium/admins bypass all limits
     if not is_premium and not is_admin(m.sender_id) and not is_owner:
-        # Check for custom user limit
+        # Check for custom user limit (0 = unlimited)
         custom_limit = db.get(f"user_limit:{m.sender_id}")
-        free_limit = int(custom_limit) if custom_limit else FREE_DOWNLOAD_LIMIT
-        if count and int(count) >= free_limit:
+        free_limit = int(custom_limit) if custom_limit is not None else FREE_DOWNLOAD_LIMIT
+        if free_limit > 0 and count and int(count) >= free_limit:
             ttl = db.ttl(f"check_{m.sender_id}")
             ttl_text = convert_seconds(ttl) if ttl and ttl > 0 else "1 hour"
             return await hm.edit(
-                t(m.sender_id, "rate_limit", limit=free_limit, time=ttl_text)
+                t(m.sender_id, "rate_limit", limit=free_limit, time=ttl_text),
+                buttons=[
+                    [Button.url("⭐ Upgrade Premium", "https://t.me/abdul97233")],
+                    [Button.inline("📋 View Plans", data="plan_show")],
+                ],
             )
 
     shorturl = extract_code_from_url(url)
@@ -2267,7 +2280,11 @@ async def handle_message(m: Message, chained: bool = False):
         return await hm.edit(
             f"⚠️ This link has **{len(files)} files**.\n"
             f"Free users can download max **{max_files}** files.\n"
-            f"Upgrade to **Premium** for unlimited."
+            f"Upgrade to **Premium** for unlimited.",
+            buttons=[
+                [Button.url("⭐ Upgrade Premium", "https://t.me/abdul97233")],
+                [Button.inline("📋 View Plans", data="plan_show")],
+            ],
         )
 
     # Set cooldown after successful API call (skip for premium/admin/owner)
@@ -2378,7 +2395,11 @@ async def handle_message(m: Message, chained: bool = False):
 
         if int(data.get("sizebytes", 0) or 0) > 524288000 and not is_admin(m.sender_id) and not is_premium:
             return await hm.edit(
-                f"Sorry! File is too big. I can download only 500MB and this file is of {data['size']} ."
+                f"Sorry! File is too big. I can download only 500MB and this file is of {data['size']} .",
+                buttons=[
+                    [Button.url("⭐ Upgrade Premium", "https://t.me/abdul97233")],
+                    [Button.inline("📋 View Plans", data="plan_show")],
+                ],
             )
 
         start_time = time.time()
@@ -3608,6 +3629,16 @@ async def admin_commands(m: UpdateNewMessage):
 /delpremium `<id>` — Revoke premium
 /renew `<id>` `<days>` — Renew/extend premium
 /userstats `[id]` — Per-user download stats
+/premium — Premium & free-user management panel
+/planprice `<days>` `<₹>` — Change plan price
+/planadd `<days>` `<₹>` — Add/update a plan
+/planremove `<days>` — Remove a plan
+/planlabel `<days>` `EN | HI | NE` — Set plan labels
+/planbadge `<days>` `EN | HI | NE` — Set plan badges
+/planreset — Reset plans to defaults
+/planpreview — Preview the plan card
+/setplan `<text>` — Custom full plan card
+/setplanreset — Clear custom plan text
 
 **Duration:** `1d` `2d` `3d` `5d` `7d` `1w` `2w` `1m` `unlimited`
 
@@ -3649,7 +3680,6 @@ async def admin_commands(m: UpdateNewMessage):
 /backup — Full Redis snapshot
 /restore — Restore (reply to backup file)
 /reindex — Rebuild file library (owner)
-/setplan `<text>` — Update plan text
 /cleandownloads — Clean downloads folder
 
 **── Media Tools ──**
@@ -4329,7 +4359,10 @@ async def get_logs(m: UpdateNewMessage):
 async def set_plan(m: UpdateNewMessage):
     new_plan = m.pattern_match.group(1)
     db.set("custom_plan_text", new_plan)
-    await m.reply(f"Plan text updated:\n\n{new_plan}")
+    await m.reply(
+        f"Plan text updated:\n\n{new_plan}\n\n"
+        f"ℹ️ This replaces the decorative card. Clear it with /setplanreset."
+    )
 
 
 # ==================== AUDIO EXTRACTOR — /mp3 ====================
@@ -4512,11 +4545,12 @@ async def set_download_limit(m: UpdateNewMessage):
     limit_type = m.pattern_match.group(1)
     limit_val = int(m.pattern_match.group(2))
     if limit_type == "free":
-        global FREE_DOWNLOAD_LIMIT
-        FREE_DOWNLOAD_LIMIT = limit_val
-        config.FREE_DOWNLOAD_LIMIT = limit_val
+        apply_free_download_limit(limit_val)
         log_audit("SET_FREE_LIMIT", m.sender_id, f"Set to {limit_val}")
-        await m.reply(f"✅ Free user download limit set to **{limit_val}** downloads/hour.")
+        if limit_val == 0:
+            await m.reply("✅ Free user download limit set to **unlimited**.")
+        else:
+            await m.reply(f"✅ Free user download limit set to **{limit_val}** downloads/hour.")
     elif limit_type == "premium":
         global PREMIUM_DOWNLOAD_LIMIT
         PREMIUM_DOWNLOAD_LIMIT = limit_val
@@ -4728,6 +4762,29 @@ try:
     _loaded_packs.append("admin_users")
 except Exception as e:
     log.warning(f"admin_users pack not loaded: {e}")
+
+try:
+    from commands.plans import register as _reg_plans
+    _reg_plans(bot, {
+        "db": db,
+        "is_admin": is_admin,
+        "get_lang": get_lang,
+        "get_free_limit": lambda: FREE_DOWNLOAD_LIMIT,
+        "set_free_limit": apply_free_download_limit,
+        "get_premium_limit": lambda: PREMIUM_DOWNLOAD_LIMIT,
+        "get_max_files": lambda: MAX_FILES_PER_REQUEST,
+        "get_cooldown": lambda: DOWNLOAD_COOLDOWN_SECONDS,
+        "is_premium_user": is_premium_user,
+        "grant_premium": grant_premium,
+        "revoke_premium": revoke_premium,
+        "get_premium_remaining": get_premium_remaining,
+        "get_all_premium_users": get_all_premium_users,
+        "log_audit": log_audit,
+        "owner_id": OWNER_ID,
+    })
+    _loaded_packs.append("plans")
+except Exception as e:
+    log.warning(f"plans pack not loaded: {e}")
 
 try:
     from commands.analytics import register as _reg_analytics, track_download as _track_dl
