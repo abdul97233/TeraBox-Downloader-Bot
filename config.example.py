@@ -23,10 +23,11 @@ PRIVATE_CHAT_ID = -1001234567890
 # Folder where downloaded videos are stored on the VPS
 DOWNLOAD_DIR = "downloads"
 
-# Download limits (can be changed at runtime via /setlimit)
-FREE_DOWNLOAD_LIMIT = 10        # Downloads per hour for free users (0 = unlimited)
+# Download limits (can be changed at runtime via /setlimit, /setmaxsize, /maxfiles)
+FREE_DOWNLOAD_LIMIT = 3         # Downloads per hour for free users (0 = unlimited)
 PREMIUM_DOWNLOAD_LIMIT = 0      # 0 = unlimited
-MAX_FILES_PER_REQUEST = 10      # Max files per single link for free users
+MAX_FILES_PER_REQUEST = 1       # Max files per link for free users (1 = one at a time)
+FREE_MAX_FILE_SIZE_MB = 200     # Max file size for free users in MB
 DOWNLOAD_COOLDOWN_SECONDS = 10  # Cooldown between downloads (free users)
 
 

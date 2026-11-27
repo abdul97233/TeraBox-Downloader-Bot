@@ -13,7 +13,7 @@ ERRORS = {
     "download_timeout": "❌ Download timed out.\nThe server took too long to respond. Please try again later.",
     "download_failed": "❌ Download failed.\nPlease try again in a moment.",
     "upload_failed": "❌ Upload to Telegram failed.\nPlease try again in a moment.",
-    "file_too_large": "❌ File is too big.\nFree users can download up to 500MB per file.",
+    "file_too_large": "❌ File is too big.\nFree users can download up to 200MB per file.",
     "unsupported_file": "❌ This file type is not supported.",
     "media_failed": "❌ Media processing failed.\nThe file may be corrupted.",
     "no_audio": "❌ This file does not contain an audio track.",

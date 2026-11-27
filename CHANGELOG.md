@@ -4,6 +4,29 @@ All notable changes to the TeraBox Downloader Bot.
 
 ---
 
+## v3.12 — Free Tier: 3/hour, 200 MB, One File at a Time (2026-11-27)
+
+### New free-tier defaults
+- **3 downloads per hour** (was 10)
+- **200 MB max file size** (was 500 MB)
+- **1 file per link** — multi-file/folder links are rejected for free users
+- Owner, admins and premium users still bypass every limit.
+
+### Easy admin management
+- `/premium` → **🆓 Free Tier Limits** now controls all three values with one tap:
+  - hourly limit: `♾️ 0 / 1 / 3 / 5 / 10 / 20 / 50 / 100`
+  - file size: `100 MB / 200 MB / 500 MB / 1 GB`
+  - files per link: `1 / 3 / 5 / 10`
+- Active values are marked with ✅.
+- All three limits are persisted in Redis (`free_download_limit`, `free_max_file_size_mb`, `max_files_per_request`) and survive restarts and `/update`.
+- New owner command `/setmaxsize <mb>`; `/maxfiles <n>` now also persists.
+
+### Fixed
+- Free-tier size limit is now checked **before** the cached-forwarding path, so a large cached file can no longer bypass the 200 MB limit.
+- Plan cards, welcome text, rate-limit/error messages and README updated to the new limits (EN/HI/NE).
+
+---
+
 ## v3.11 — Premium Plans, Purchase Flow & User Management (2026-11-27)
 
 ### Premium Plans (decorative, multilingual)

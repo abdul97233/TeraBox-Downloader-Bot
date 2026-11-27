@@ -71,7 +71,8 @@ Forwards to you instantly
 - **Payments:** 🇮🇳 India (UPI, Google Pay, PhonePe, Paytm) · 🇳🇵 Nepal (eSewa, Khalti, IME Pay)
 - **Purchase flow:** `/plan` → choose a plan → contact **@abdul97233** with the payment screenshot
 - Decorative plan card in **English, Hindi, and Nepali** with instant language switching
-- Free-user hourly limit is configurable from the admin panel (0 = unlimited)
+- **Free tier defaults:** 3 downloads/hour · 200 MB max per file · one file at a time
+- Free-tier limits are configurable from the admin panel (hourly limit, file size, files per link)
 - Gift card system with duration and auto-redeem buttons
 - 1 GC per user per premium cycle
 - Unlimited downloads, no size limit, multi-file
@@ -137,9 +138,9 @@ Forwards to you instantly
 
 | Feature | Free | Premium |
 |---------|:----:|:-------:|
-| Downloads | 10/hour (configurable) | Unlimited |
+| Downloads | 3/hour (configurable) | Unlimited |
 | Files per link | 1 | All |
-| File size limit | 500MB | Unlimited |
+| File size limit | 200MB | Unlimited |
 | Multi-file | ❌ | ✅ |
 | Folder download | ❌ | ✅ |
 | Custom thumbnail | ❌ | ✅ |
@@ -230,7 +231,8 @@ Forwards to you instantly
 | `/getstorage` | Show storage IDs |
 | `/setforce <type> <@chat>` | Add force channel/group |
 | `/removeforce <type> <@chat>` | Remove force channel/group |
-| `/maxfiles <n>` | Set file limit |
+| `/maxfiles <n>` | Set files per link for free users |
+| `/setmaxsize <mb>` | Set free-tier max file size (MB) |
 | `/setcooldown <s>` | Set cooldown |
 | `/setlimit free\|premium <n>` | Set hourly download limits |
 | `/userlimit <id> <n>` | Custom per-user hourly limit (0 = unlimited) |

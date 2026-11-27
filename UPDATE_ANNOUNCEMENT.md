@@ -7,9 +7,10 @@ Now fully customizable by the owner — no code changes needed.
 
 | Setting | Default | Command |
 |---------|---------|---------|
-| Free user limit | 10/hour | `/setlimit free <n>` |
+| Free user limit | 3/hour (configurable) | `/setlimit free <n>` |
 | Premium user limit | Unlimited | `/setlimit premium <n>` |
-| Max files per link (free) | 10 | `/maxfiles <n>` |
+| Max files per link (free) | 1 | `/maxfiles <n>` |
+| Max file size (free) | 200 MB | `/setmaxsize <mb>` |
 | Download cooldown | 10s | `/setcooldown <seconds>` |
 | **Custom user limit** | — | `/userlimit <user_id> <n>` |
 

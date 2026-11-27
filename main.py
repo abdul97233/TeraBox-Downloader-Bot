@@ -26,11 +26,13 @@ from terabox import get_files, get_fallback_files
 
 # Fallback defaults if config.py is missing new variables
 if "FREE_DOWNLOAD_LIMIT" not in globals():
-    FREE_DOWNLOAD_LIMIT = 10
+    FREE_DOWNLOAD_LIMIT = 3
 if "PREMIUM_DOWNLOAD_LIMIT" not in globals():
     PREMIUM_DOWNLOAD_LIMIT = 0
 if "MAX_FILES_PER_REQUEST" not in globals():
-    MAX_FILES_PER_REQUEST = 10
+    MAX_FILES_PER_REQUEST = 1
+if "FREE_MAX_FILE_SIZE_MB" not in globals():
+    FREE_MAX_FILE_SIZE_MB = 200
 if "DOWNLOAD_COOLDOWN_SECONDS" not in globals():
     DOWNLOAD_COOLDOWN_SECONDS = 10
 
@@ -47,6 +49,40 @@ def apply_free_download_limit(value):
         pass
     try:
         db.set("free_download_limit", value)
+    except Exception:
+        pass
+    return value
+
+
+def apply_free_max_file_size_mb(value):
+    """Set the free-tier per-file size limit in MB."""
+    global FREE_MAX_FILE_SIZE_MB
+    value = int(value)
+    FREE_MAX_FILE_SIZE_MB = value
+    try:
+        import config
+        config.FREE_MAX_FILE_SIZE_MB = value
+    except Exception:
+        pass
+    try:
+        db.set("free_max_file_size_mb", value)
+    except Exception:
+        pass
+    return value
+
+
+def apply_max_files(value):
+    """Set how many files a free user may request per link (1 = one at a time)."""
+    global MAX_FILES_PER_REQUEST
+    value = int(value)
+    MAX_FILES_PER_REQUEST = value
+    try:
+        import config
+        config.MAX_FILES_PER_REQUEST = value
+    except Exception:
+        pass
+    try:
+        db.set("max_files_per_request", value)
     except Exception:
         pass
     return value
@@ -91,13 +127,18 @@ db = redis.Redis(
     decode_responses=True,
 )
 
-# Persisted free hourly limit (survives restarts + /update)
-try:
-    _saved_free_limit = db.get("free_download_limit")
-    if _saved_free_limit is not None:
-        apply_free_download_limit(int(_saved_free_limit))
-except Exception:
-    pass
+# Persisted free-tier limits (survive restarts + /update)
+for _limit_key, _limit_setter in (
+    ("free_download_limit", apply_free_download_limit),
+    ("free_max_file_size_mb", apply_free_max_file_size_mb),
+    ("max_files_per_request", apply_max_files),
+):
+    try:
+        _saved_limit = db.get(_limit_key)
+        if _saved_limit is not None:
+            _limit_setter(int(_saved_limit))
+    except Exception:
+        pass
 
 # Persisted storage-chat override (/setstorage) — survives restarts + /update.
 CHAT_ID_DEFAULT = PRIVATE_CHAT_ID
@@ -457,7 +498,7 @@ def _main_menu_buttons(uid):
     )
 )
 async def command_help(m: UpdateNewMessage):
-    text = WELCOME_TEXT.format(name=m.sender.first_name, free_limit=FREE_DOWNLOAD_LIMIT)
+    text = WELCOME_TEXT.format(name=m.sender.first_name, free_limit=FREE_DOWNLOAD_LIMIT, max_size=FREE_MAX_FILE_SIZE_MB, max_files=MAX_FILES_PER_REQUEST)
     buttons = _main_menu_buttons(m.sender_id)
 
     await m.reply(
@@ -1094,6 +1135,7 @@ WELCOME_TEXT = """
 Simply send me a **TeraBox link** and I'll download the video for you instantly.
 
 ⚡ Free: {free_limit} downloads/hour
+📦 Free: {max_size} MB max • {max_files} file at a time
 ⭐ Premium: Unlimited + no limits
 🛒 Buy Premium: @abdul97233
 
@@ -1158,7 +1200,7 @@ async def start(m: UpdateNewMessage):
             hours = (rem % 86400) // 3600
             remaining = f" ({days}d {hours}h left)"
 
-    text = WELCOME_TEXT.format(name=name, free_limit=FREE_DOWNLOAD_LIMIT)
+    text = WELCOME_TEXT.format(name=name, free_limit=FREE_DOWNLOAD_LIMIT, max_size=FREE_MAX_FILE_SIZE_MB, max_files=MAX_FILES_PER_REQUEST)
 
     buttons = _main_menu_buttons(user_id)
 
@@ -1280,6 +1322,8 @@ async def cb_premium(e):
         premium=is_premium_user(user_id),
         remaining=get_premium_remaining(user_id),
         custom_text=custom,
+        max_size_mb=FREE_MAX_FILE_SIZE_MB,
+        max_files=MAX_FILES_PER_REQUEST,
     )
     await e.edit(text, parse_mode="markdown", link_preview=False,
                  buttons=plan_buttons(plans, lang))
@@ -1434,7 +1478,7 @@ async def cb_setlang(e):
     await e.answer(f"Language set to {lang_name}!", alert=False)
     # Refresh main menu
     user = await bot.get_entity(e.sender_id)
-    text = WELCOME_TEXT.format(name=user.first_name, free_limit=FREE_DOWNLOAD_LIMIT)
+    text = WELCOME_TEXT.format(name=user.first_name, free_limit=FREE_DOWNLOAD_LIMIT, max_size=FREE_MAX_FILE_SIZE_MB, max_files=MAX_FILES_PER_REQUEST)
     buttons = _main_menu_buttons(e.sender_id)
     if is_admin(e.sender_id):
         buttons.insert(2, [Button.inline("⚙️ Admin Panel", data="menu_admin")])
@@ -1444,7 +1488,7 @@ async def cb_setlang(e):
 @bot.on(events.CallbackQuery(data=b"menu_main"))
 async def cb_main(e):
     user = await bot.get_entity(e.sender_id)
-    text = WELCOME_TEXT.format(name=user.first_name, free_limit=FREE_DOWNLOAD_LIMIT)
+    text = WELCOME_TEXT.format(name=user.first_name, free_limit=FREE_DOWNLOAD_LIMIT, max_size=FREE_MAX_FILE_SIZE_MB, max_files=MAX_FILES_PER_REQUEST)
     buttons = _main_menu_buttons(e.sender_id)
     await e.edit(text, parse_mode="markdown", buttons=buttons)
 
@@ -1594,6 +1638,11 @@ async def cb_admin_premium(e):
 `/finduser <id>` — Lookup user
 `/userstats [id]` — Download stats
 
+**Free-tier limits:**
+`/setlimit free <n>` — downloads/hour
+`/setmaxsize <mb>` — max file size
+`/maxfiles <n>` — files per link
+
 **Plan commands:**
 `/planprice <days> <₹>` — Change price
 `/planadd <days> <₹>` — Add/update plan
@@ -1607,7 +1656,7 @@ async def cb_admin_premium(e):
 **Duration:** 1d, 2d, 3d, 5d, 7d, 1w, 2w, 1m, unlimited
 """
     buttons = [
-        [Button.inline("🆓 Free Hourly Limit", data="planfl"),
+        [Button.inline("🆓 Free Tier Limits", data="planfl"),
          Button.inline("👥 Premium Users", data="planusers")],
         [Button.inline("💳 Plans & Prices", data="planplans"),
          Button.inline("📊 Overview", data="planstats")],
@@ -2276,10 +2325,10 @@ async def handle_message(m: Message, chained: bool = False):
 
     # Max files per request check (configurable)
     max_files = MAX_FILES_PER_REQUEST
-    if len(files) > max_files and not is_premium and not is_owner:
+    if len(files) > max_files and not is_premium and not is_owner and not is_admin(m.sender_id):
         return await hm.edit(
             f"⚠️ This link has **{len(files)} files**.\n"
-            f"Free users can download max **{max_files}** files.\n"
+            f"Free users can download max **{max_files}** file{'s' if max_files != 1 else ''} per link.\n"
             f"Upgrade to **Premium** for unlimited.",
             buttons=[
                 [Button.url("⭐ Upgrade Premium", "https://t.me/abdul97233")],
@@ -2297,6 +2346,26 @@ async def handle_message(m: Message, chained: bool = False):
     else:
         files_to_process = files[:1]
     total = len(files_to_process)
+
+    # Free-tier file size limit (applies before the cache path too)
+    free_size_limit = int(FREE_MAX_FILE_SIZE_MB) * 1024 * 1024
+    if (
+        total == 1
+        and not is_premium
+        and not is_admin(m.sender_id)
+        and not is_owner
+        and int(files_to_process[0].get("sizebytes", 0) or 0) > free_size_limit
+    ):
+        return await hm.edit(
+            f"Sorry! File is too big.\n"
+            f"Free users can download up to **{FREE_MAX_FILE_SIZE_MB} MB** per file.\n"
+            f"This file is **{files_to_process[0]['size']}**.\n"
+            f"Upgrade to **Premium** for no size limit.",
+            buttons=[
+                [Button.url("⭐ Upgrade Premium", "https://t.me/abdul97233")],
+                [Button.inline("📋 View Plans", data="plan_show")],
+            ],
+        )
 
     # Cached forwarding — only for single-file links (with URL verification)
     fileid = db.get(shorturl)
@@ -2391,15 +2460,6 @@ async def handle_message(m: Message, chained: bool = False):
             supported = ", ".join(sorted(set(VIDEO_EXTENSIONS | PHOTO_EXTENSIONS)))
             return await hm.edit(
                 f"Sorry! File type `{file_ext}` is not supported.\nSupported: {supported}"
-            )
-
-        if int(data.get("sizebytes", 0) or 0) > 524288000 and not is_admin(m.sender_id) and not is_premium:
-            return await hm.edit(
-                f"Sorry! File is too big. I can download only 500MB and this file is of {data['size']} .",
-                buttons=[
-                    [Button.url("⭐ Upgrade Premium", "https://t.me/abdul97233")],
-                    [Button.inline("📋 View Plans", data="plan_show")],
-                ],
             )
 
         start_time = time.time()
@@ -2744,7 +2804,7 @@ async def handle_message(m: Message, chained: bool = False):
                     failed_count += 1
                     return
 
-                if int(data.get("sizebytes", 0) or 0) > 524288000 and not is_admin(m.sender_id) and not is_premium:
+                if int(data.get("sizebytes", 0) or 0) > int(FREE_MAX_FILE_SIZE_MB) * 1024 * 1024 and not is_admin(m.sender_id) and not is_premium:
                     done_count += 1
                     failed_count += 1
                     return
@@ -3829,7 +3889,7 @@ LANG_MESSAGES = {
         "download_fail": "Download Failed but you can download it from {link}.",
         "upload_fail": "Upload Failed but you can download it from {link}.",
         "unsupported": "File type `{ext}` is not supported.\nSupported: {formats}",
-        "too_big": "Sorry! File is too big. I can download only 500MB and this file is of {size}.",
+        "too_big": "Sorry! File is too big. Free users can download up to 200MB per file and this file is of {size}.",
         "rate_limit": "You've reached your limit ({limit} downloads/hour).\nTry again in {time}.\nUpgrade to Premium for unlimited downloads.",
         "join_required": "Please join {chat} then send me the link again.",
         "invalid_link": "Seems like your link is invalid.",
@@ -3849,7 +3909,7 @@ LANG_MESSAGES = {
         "download_fail": "डाउनलोड असफल तर तपाईंले यहाँबाट डाउनलोड गर्न सक्नुहुन्छ: {link}",
         "upload_fail": "अपलोड असफल तर तपाईंले यहाँबाट डाउनलोड गर्न सक्नुहुन्छ: {link}",
         "unsupported": "फाइल प्रकार `{ext}` समर्थित छैन।\nसमर्थित: {formats}",
-        "too_big": "खेद छ! फाइल धेरै ठूलो छ। मैले 500MB सम्म मात्र डाउनलोड गर्न सक्छु र यो फाइल {size} को छ।",
+        "too_big": "खेद छ! फाइल धेरै ठूलो छ। निःशुल्क प्रयोगकर्ताले प्रति फाइल 200MB सम्म मात्र डाउनलोड गर्न सक्छन् र यो फाइल {size} को छ।",
         "rate_limit": "तपाईंको सीमा पुग्यो ({limit} भिडियो/घण्टा)।\n{time} मा फेरि प्रयास गर्नुहोस्।\nअसीमित डाउनलोडको लागि Premium मा अपग्रेड गर्नुहोस्।",
         "join_required": "कृपया {chat} मा सामेल हुनुहोस् र फेरि लिङ्क पठाउनुहोस्।",
         "invalid_link": "तपाईंको लिङ्क अमान्य जस्तो देखिन्छ।",
@@ -3869,7 +3929,7 @@ LANG_MESSAGES = {
         "download_fail": "डाउनलोड विफल लेकिन आप यहां से डाउनलोड कर सकते हैं: {link}",
         "upload_fail": "अपलोड विफल लेकिन आप यहां से डाउनलोड कर सकते हैं: {link}",
         "unsupported": "फाइल प्रकार `{ext}` समर्थित नहीं है।\nसमर्थित: {formats}",
-        "too_big": "माफ़ करें! फाइल बहुत बड़ी है। मैं केवल 500MB तक डाउनलोड कर सकता हूं और यह फाइल {size} की है।",
+        "too_big": "माफ़ करें! फाइल बहुत बड़ी है। फ्री यूज़र प्रति फाइल केवल 200MB तक डाउनलोड कर सकते हैं और यह फाइल {size} की है।",
         "rate_limit": "आपकी सीमा पूरी हो गई ({limit} वीडियो/घंटा)।\n{time} में फिर से प्रयास करें।\nअसीमित डाउनलोड के लिए Premium में अपग्रेड करें।",
         "join_required": "कृपया {chat} में शामिल हों और फिर लिंक भेजें।",
         "invalid_link": "आपका लिंक अमान्य लगता है।",
@@ -4503,12 +4563,31 @@ async def view_audit_log(m: UpdateNewMessage):
     )
 )
 async def set_max_files(m: UpdateNewMessage):
-    global MAX_FILES_PER_REQUEST
-    MAX_FILES_PER_REQUEST = int(m.pattern_match.group(1))
-    import config
-    config.MAX_FILES_PER_REQUEST = MAX_FILES_PER_REQUEST
+    value = int(m.pattern_match.group(1))
+    if value < 1:
+        return await m.reply("❌ Max files must be at least 1.")
+    apply_max_files(value)
     log_audit("SET_MAX_FILES", m.sender_id, f"Set to {MAX_FILES_PER_REQUEST}")
     await m.reply(f"✅ Max files per request set to **{MAX_FILES_PER_REQUEST}**.")
+
+
+# ==================== /setmaxsize — SET FREE FILE SIZE LIMIT ====================
+
+@bot.on(
+    events.NewMessage(
+        pattern=r"/setmaxsize\s+(\d+)",
+        incoming=True,
+        outgoing=False,
+        from_users=[OWNER_ID],
+    )
+)
+async def set_max_size(m: UpdateNewMessage):
+    value = int(m.pattern_match.group(1))
+    if value < 1:
+        return await m.reply("❌ Size must be at least 1 MB.")
+    apply_free_max_file_size_mb(value)
+    log_audit("SET_FREE_MAX_SIZE", m.sender_id, f"Set to {value}MB")
+    await m.reply(f"✅ Free user file size limit set to **{value} MB** per file.")
 
 
 # ==================== /setcooldown — SET COOLDOWN TIMER ====================
@@ -4618,6 +4697,7 @@ async def show_limit(m: UpdateNewMessage):
         f"Free users: **{FREE_DOWNLOAD_LIMIT}** downloads/hour\n"
         f"Premium users: **{'Unlimited' if PREMIUM_DOWNLOAD_LIMIT == 0 else str(PREMIUM_DOWNLOAD_LIMIT)}**\n"
         f"Max files per link (free): **{MAX_FILES_PER_REQUEST}**\n"
+        f"Max file size (free): **{FREE_MAX_FILE_SIZE_MB} MB**\n"
         f"Download cooldown: **{DOWNLOAD_COOLDOWN_SECONDS}s**\n\n"
         f"**Custom User Limits:**\n"
     )
@@ -4773,6 +4853,9 @@ try:
         "set_free_limit": apply_free_download_limit,
         "get_premium_limit": lambda: PREMIUM_DOWNLOAD_LIMIT,
         "get_max_files": lambda: MAX_FILES_PER_REQUEST,
+        "set_max_files": apply_max_files,
+        "get_max_size": lambda: FREE_MAX_FILE_SIZE_MB,
+        "set_max_size": apply_free_max_file_size_mb,
         "get_cooldown": lambda: DOWNLOAD_COOLDOWN_SECONDS,
         "is_premium_user": is_premium_user,
         "grant_premium": grant_premium,

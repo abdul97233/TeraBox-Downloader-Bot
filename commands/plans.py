@@ -152,6 +152,25 @@ def _free_limit_text(free_limit, lang="en"):
     return str(free_limit)
 
 
+def _file_limit_line(max_files, lang="en"):
+    """'One file at a time' / 'Up to N files at a time'."""
+    try:
+        n = int(max_files)
+    except (TypeError, ValueError):
+        n = 1
+    if n <= 1:
+        return {
+            "en": "One file at a time",
+            "hi": "एक बार में एक फाइल",
+            "ne": "एक पटकमा एक फाइल",
+        }.get(lang, "One file at a time")
+    return {
+        "en": f"Up to {n} files at a time",
+        "hi": f"एक बार में {n} फाइल तक",
+        "ne": f"एक पटकमा {n} फाइलसम्म",
+    }.get(lang, f"Up to {n} files at a time")
+
+
 def _status_line(lang, premium, remaining, free_limit, used):
     if premium:
         if remaining > 9000000:
@@ -190,8 +209,9 @@ def _status_line(lang, premium, remaining, free_limit, used):
     return f"{label} {status}"
 
 
-def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
-                    premium=False, remaining=0, custom_text=None):
+def build_plan_card(*, lang="en", plans=None, free_limit=3, used=0,
+                    premium=False, remaining=0, custom_text=None,
+                    max_size_mb=200, max_files=1):
     """Decorative plan card in English / Hindi / Nepali."""
     if custom_text:
         return str(custom_text).strip()
@@ -201,6 +221,8 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
     lines = _plan_lines(plans, lang)
     status = _status_line(lang, premium, remaining, free_limit, used)
     free_txt = _free_limit_text(free_limit, lang)
+    file_txt = _file_limit_line(max_files, lang)
+    size_mb = int(max_size_mb)
 
     if lang == "hi":
         return f"""┏━━━━━━━━━━━━━━━━━⍟
@@ -211,8 +233,8 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
 
 🆓 **फ्री प्लान**
 • {free_txt} डाउनलोड / घंटा
-• केवल सिंगल फाइल
-• 500 MB अधिकतम साइज़
+• {file_txt}
+• {size_mb} MB अधिकतम साइज़
 
 👑 **प्रीमियम प्लान**
 {lines}
@@ -220,7 +242,7 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
 **प्रीमियम फायदे:**
 ✅ असीमित डाउनलोड
 ✅ मल्टी-फाइल और फोल्डर सपोर्ट
-✅ 500 MB की सीमा नहीं
+✅ {size_mb} MB की सीमा नहीं
 ✅ तेज़ प्राथमिकता डाउनलोड
 ✅ कस्टम थंबनेल और टैग
 
@@ -242,8 +264,8 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
 
 🆓 **निःशुल्क प्लान**
 • {free_txt} डाउनलोड / घण्टा
-• एकल फाइल मात्र
-• 500 MB अधिकतम साइज
+• {file_txt}
+• {size_mb} MB अधिकतम साइज
 
 👑 **प्रिमियम प्लान**
 {lines}
@@ -251,7 +273,7 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
 **प्रिमियम फाइदाहरू:**
 ✅ असीमित डाउनलोड
 ✅ मल्टि-फाइल र फोल्डर समर्थन
-✅ 500 MB सीमा छैन
+✅ {size_mb} MB सीमा छैन
 ✅ प्राथमिकता गति
 ✅ कस्टम थम्बनेल र ट्याग
 
@@ -272,8 +294,8 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
 
 🆓 **FREE PLAN**
 • {free_txt} downloads / hour
-• Single file only
-• 500 MB max size
+• {file_txt}
+• {size_mb} MB max size
 
 👑 **PREMIUM PLANS**
 {lines}
@@ -281,7 +303,7 @@ def build_plan_card(*, lang="en", plans=None, free_limit=10, used=0,
 **Premium benefits:**
 ✅ Unlimited downloads
 ✅ Multi-file & folder support
-✅ No 500 MB size limit
+✅ No {size_mb} MB size limit
 ✅ Priority download speed
 ✅ Custom thumbnail & tag
 
@@ -314,7 +336,7 @@ def build_purchase_card(*, plan, lang="en"):
 **आपको क्या मिलेगा:**
 ✅ असीमित डाउनलोड
 ✅ मल्टी-फाइल और फोल्डर सपोर्ट
-✅ 500 MB की सीमा नहीं
+✅ कोई फाइल साइज सीमा नहीं
 ✅ तेज़ प्राथमिकता डाउनलोड
 ✅ कस्टम थंबनेल और टैग
 
@@ -341,7 +363,7 @@ def build_purchase_card(*, plan, lang="en"):
 **तपाईंले पाउनुहुनेछ:**
 ✅ असीमित डाउनलोड
 ✅ मल्टि-फाइल र फोल्डर समर्थन
-✅ 500 MB सीमा छैन
+✅ फाइल साइज सीमा छैन
 ✅ प्राथमिकता गति
 ✅ कस्टम थम्बनेल र ट्याग
 
@@ -367,7 +389,7 @@ def build_purchase_card(*, plan, lang="en"):
 **What you get:**
 ✅ Unlimited downloads
 ✅ Multi-file & folder support
-✅ No 500 MB size limit
+✅ No file size limit
 ✅ Priority download speed
 ✅ Custom thumbnail & tag
 
@@ -404,21 +426,23 @@ def plan_buttons(plans, lang="en"):
     return rows
 
 
-def admin_panel_text(*, total_users, premium_users, plans, free_limit):
+def admin_panel_text(*, total_users, premium_users, plans, free_limit,
+                     max_size_mb=200, max_files=1):
     free_users = max(int(total_users) - int(premium_users), 0)
     limit_txt = "Unlimited" if int(free_limit) <= 0 else f"{int(free_limit)}/hour"
+    files_txt = "1 file" if int(max_files) <= 1 else f"{int(max_files)} files"
     return f"""┏━━━━━━━━━━━━━━━━━⍟
 ┃  👑 𝐏𝐫𝐞𝐦𝐢𝐮𝐦 𝐌𝐚𝐧𝐚𝐠𝐞𝐫
 ┗━━━━━━━━━━━━━━━━━━━━━⍟
 
-🆓 **Free limit:** {limit_txt}
+🆓 **Free tier:** {limit_txt} • {int(max_size_mb)} MB • {files_txt}
 👥 **Users:** {total_users} total • {premium_users} premium • {free_users} free
 💳 **Plans:** {len(plans)} active
 
 Manage everything with the buttons below 👇"""
 
 
-def free_limit_text(*, free_limit, premium_limit, max_files, cooldown):
+def free_limit_text(*, free_limit, premium_limit, max_files, max_size_mb, cooldown):
     limit_txt = "♾️ Unlimited" if int(free_limit) <= 0 else f"**{int(free_limit)}** downloads/hour"
     prem_txt = "♾️ Unlimited" if int(premium_limit) <= 0 else f"**{int(premium_limit)}** downloads/hour"
     return f"""┏━━━━━━━━━━━━━━━━━⍟
@@ -426,18 +450,47 @@ def free_limit_text(*, free_limit, premium_limit, max_files, cooldown):
 ┗━━━━━━━━━━━━━━━━━━━━━⍟
 
 ⏱️ **Free hourly limit:** {limit_txt}
+💾 **Free file size limit:** **{int(max_size_mb)} MB**
+📦 **Files per link (free):** **{int(max_files)}**
 ⭐ **Premium hourly limit:** {prem_txt}
-📦 **Max files per link (free):** {max_files}
 ⏳ **Download cooldown:** {cooldown}s
 
-Tap a value below to set the free hourly limit instantly.
-`0` = unlimited.
+Tap any value below to change it instantly.
+`0` downloads = unlimited.
 
-💡 Custom per-user override:
+💡 Custom per-user hourly override:
 `/userlimit <user_id> <n>`
 
-Owner command:
-`/setlimit free <n>`"""
+Owner commands:
+`/setlimit free <n>` · `/setmaxsize <mb>` · `/maxfiles <n>`"""
+
+
+def free_limit_buttons(*, free_limit, max_size_mb, max_files):
+    """Quick-set buttons with a check mark on the active value."""
+    def mark(active, label):
+        return f"✅ {label}" if active else label
+
+    fl, size, mf = int(free_limit), int(max_size_mb), int(max_files)
+    return [
+        [Button.inline(mark(fl == 0, "♾️ Unlimited"), data="planfl_set_0"),
+         Button.inline(mark(fl == 1, "1"), data="planfl_set_1"),
+         Button.inline(mark(fl == 3, "3"), data="planfl_set_3"),
+         Button.inline(mark(fl == 5, "5"), data="planfl_set_5")],
+        [Button.inline(mark(fl == 10, "10"), data="planfl_set_10"),
+         Button.inline(mark(fl == 20, "20"), data="planfl_set_20"),
+         Button.inline(mark(fl == 50, "50"), data="planfl_set_50"),
+         Button.inline(mark(fl == 100, "100"), data="planfl_set_100")],
+        [Button.inline(mark(size == 100, "💾 100 MB"), data="planfl_size_100"),
+         Button.inline(mark(size == 200, "💾 200 MB"), data="planfl_size_200"),
+         Button.inline(mark(size == 500, "💾 500 MB"), data="planfl_size_500"),
+         Button.inline(mark(size == 1024, "💾 1 GB"), data="planfl_size_1024")],
+        [Button.inline(mark(mf == 1, "📦 1 file"), data="planfl_files_1"),
+         Button.inline(mark(mf == 3, "📦 3 files"), data="planfl_files_3"),
+         Button.inline(mark(mf == 5, "📦 5 files"), data="planfl_files_5"),
+         Button.inline(mark(mf == 10, "📦 10 files"), data="planfl_files_10")],
+        [Button.inline("🔄 Refresh", data="planfl"),
+         Button.inline("◀️ Back", data="planadmin")],
+    ]
 
 
 def plans_panel_text(plans):
@@ -480,6 +533,9 @@ def register(bot, ctx):
     set_free_limit = ctx["set_free_limit"]
     get_premium_limit = ctx["get_premium_limit"]
     get_max_files = ctx["get_max_files"]
+    get_max_size = ctx["get_max_size"]
+    set_max_size = ctx["set_max_size"]
+    set_max_files = ctx["set_max_files"]
     get_cooldown = ctx["get_cooldown"]
 
     def _adm(m):
@@ -504,7 +560,19 @@ def register(bot, ctx):
         try:
             return int(get_free_limit() or 0)
         except Exception:
-            return 10
+            return 3
+
+    def _max_size():
+        try:
+            return int(get_max_size() or 200)
+        except Exception:
+            return 200
+
+    def _max_files():
+        try:
+            return int(get_max_files() or 1)
+        except Exception:
+            return 1
 
     def _render(uid):
         plans = load_plans(db)
@@ -530,6 +598,7 @@ def register(bot, ctx):
         text = build_plan_card(
             lang=lang, plans=plans, free_limit=_free_limit(), used=used,
             premium=premium, remaining=remaining, custom_text=custom,
+            max_size_mb=_max_size(), max_files=_max_files(),
         )
         return text, plans, lang
 
@@ -585,9 +654,10 @@ def register(bot, ctx):
             premium_count = 0
         plans = load_plans(db)
         text = admin_panel_text(total_users=total, premium_users=premium_count,
-                                plans=plans, free_limit=_free_limit())
+                                plans=plans, free_limit=_free_limit(),
+                                max_size_mb=_max_size(), max_files=_max_files())
         buttons = [
-            [Button.inline("🆓 Free Hourly Limit", data="planfl"),
+            [Button.inline("🆓 Free Tier Limits", data="planfl"),
              Button.inline("👥 Premium Users", data="planusers")],
             [Button.inline("💳 Plans & Prices", data="planplans"),
              Button.inline("📊 Overview", data="planstats")],
@@ -792,9 +862,10 @@ def register(bot, ctx):
         except Exception:
             premium_count = 0
         text = admin_panel_text(total_users=total, premium_users=premium_count,
-                                plans=load_plans(db), free_limit=_free_limit())
+                                plans=load_plans(db), free_limit=_free_limit(),
+                                max_size_mb=_max_size(), max_files=_max_files())
         buttons = [
-            [Button.inline("🆓 Free Hourly Limit", data="planfl"),
+            [Button.inline("🆓 Free Tier Limits", data="planfl"),
              Button.inline("👥 Premium Users", data="planusers")],
             [Button.inline("💳 Plans & Prices", data="planplans"),
              Button.inline("📊 Overview", data="planstats")],
@@ -810,30 +881,30 @@ def register(bot, ctx):
         await _safe_answer(e)
         await _show_admin_panel(e)
 
+    async def _render_free_panel(e):
+        text = free_limit_text(
+            free_limit=_free_limit(),
+            premium_limit=get_premium_limit(),
+            max_files=_max_files(),
+            max_size_mb=_max_size(),
+            cooldown=get_cooldown(),
+        )
+        buttons = free_limit_buttons(
+            free_limit=_free_limit(),
+            max_size_mb=_max_size(),
+            max_files=_max_files(),
+        )
+        try:
+            await e.edit(text, parse_mode="markdown", buttons=buttons)
+        except Exception:
+            pass
+
     @bot.on(events.CallbackQuery(data=b"planfl"))
     async def _cb_free_limit(e):
         if not _admin_only(e):
             return await _deny(e)
-        text = free_limit_text(
-            free_limit=_free_limit(),
-            premium_limit=get_premium_limit(),
-            max_files=get_max_files(),
-            cooldown=get_cooldown(),
-        )
-        buttons = [
-            [Button.inline("♾️ Unlimited", data="planfl_set_0"),
-             Button.inline("1", data="planfl_set_1"),
-             Button.inline("3", data="planfl_set_3"),
-             Button.inline("5", data="planfl_set_5")],
-            [Button.inline("10", data="planfl_set_10"),
-             Button.inline("20", data="planfl_set_20"),
-             Button.inline("50", data="planfl_set_50"),
-             Button.inline("100", data="planfl_set_100")],
-            [Button.inline("🔄 Refresh", data="planfl"),
-             Button.inline("◀️ Back", data="planadmin")],
-        ]
         await _safe_answer(e)
-        await e.edit(text, parse_mode="markdown", buttons=buttons)
+        await _render_free_panel(e)
 
     @bot.on(events.CallbackQuery(func=lambda e: e.data and e.data.startswith(b"planfl_set_")))
     async def _cb_free_limit_set(e):
@@ -849,29 +920,44 @@ def register(bot, ctx):
             return await _safe_answer(e, f"Failed: {exc}", alert=True)
         _audit("PLAN_FREE_LIMIT", e.sender_id, f"set to {value}")
         await _safe_answer(e, "♾️ Unlimited" if value == 0 else f"Set to {value}/hour")
-        # Re-render the panel with the new value
-        text = free_limit_text(
-            free_limit=_free_limit(),
-            premium_limit=get_premium_limit(),
-            max_files=get_max_files(),
-            cooldown=get_cooldown(),
-        )
-        buttons = [
-            [Button.inline("♾️ Unlimited", data="planfl_set_0"),
-             Button.inline("1", data="planfl_set_1"),
-             Button.inline("3", data="planfl_set_3"),
-             Button.inline("5", data="planfl_set_5")],
-            [Button.inline("10", data="planfl_set_10"),
-             Button.inline("20", data="planfl_set_20"),
-             Button.inline("50", data="planfl_set_50"),
-             Button.inline("100", data="planfl_set_100")],
-            [Button.inline("🔄 Refresh", data="planfl"),
-             Button.inline("◀️ Back", data="planadmin")],
-        ]
+        await _render_free_panel(e)
+
+    @bot.on(events.CallbackQuery(func=lambda e: e.data and e.data.startswith(b"planfl_size_")))
+    async def _cb_free_size(e):
+        if not _admin_only(e):
+            return await _deny(e)
         try:
-            await e.edit(text, parse_mode="markdown", buttons=buttons)
+            value = int(e.data.decode().split("_", 2)[2])
         except Exception:
-            pass
+            return await _safe_answer(e, "Invalid size.", alert=True)
+        if value < 1:
+            return await _safe_answer(e, "Size must be at least 1 MB.", alert=True)
+        try:
+            set_max_size(value)
+        except Exception as exc:
+            return await _safe_answer(e, f"Failed: {exc}", alert=True)
+        _audit("PLAN_FREE_SIZE", e.sender_id, f"set to {value}MB")
+        label = "1 GB" if value >= 1024 else f"{value} MB"
+        await _safe_answer(e, f"Size limit: {label}")
+        await _render_free_panel(e)
+
+    @bot.on(events.CallbackQuery(func=lambda e: e.data and e.data.startswith(b"planfl_files_")))
+    async def _cb_free_files(e):
+        if not _admin_only(e):
+            return await _deny(e)
+        try:
+            value = int(e.data.decode().split("_", 2)[2])
+        except Exception:
+            return await _safe_answer(e, "Invalid value.", alert=True)
+        if value < 1:
+            return await _safe_answer(e, "At least 1 file.", alert=True)
+        try:
+            set_max_files(value)
+        except Exception as exc:
+            return await _safe_answer(e, f"Failed: {exc}", alert=True)
+        _audit("PLAN_FREE_FILES", e.sender_id, f"set to {value}")
+        await _safe_answer(e, f"Files per link: {value}")
+        await _render_free_panel(e)
 
     async def _render_users_panel(e):
         ids = []
