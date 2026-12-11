@@ -14,6 +14,40 @@ import cv2
 import requests
 from telethon import TelegramClient
 
+# --- Round-robin load balancer for TG_API_BASES ---
+_ttl_round_robin_index = 0
+_ttl_bases = None
+_ttl_lock = asyncio.Lock()
+
+
+def set_ttl_bases(bases: list[str]):
+    """Set the list of TG API base URLs for round-robin balancing."""
+    global _ttl_bases
+    _ttl_bases = bases
+
+
+def ttl_next_base() -> str:
+    """Return next base URL in round-robin order (thread-safe-ish)."""
+    global _ttl_round_robin_index
+    if not _ttl_bases:
+        return ""
+    n = len(_ttl_bases)
+    idx = _ttl_round_robin_index % n
+    _ttl_round_robin_index += 1
+    return _ttl_bases[idx]
+
+
+async def ttl_next_base_async() -> str:
+    """Async-safe round-robin base URL selector."""
+    global _ttl_round_robin_index
+    async with _ttl_lock:
+        if not _ttl_bases:
+            return ""
+        n = len(_ttl_bases)
+        idx = _ttl_round_robin_index % n
+        _ttl_round_robin_index += 1
+        return _ttl_bases[idx]
+
 
 VIDEO_EXTENSIONS = (
     # Common
@@ -293,6 +327,8 @@ def _bot_api_send(base_url, token, chat_id, file_path, caption, filename, progre
     Video files are sent with sendVideo so Telegram renders them as
     playable media (with streaming) instead of a generic document/file.
     """
+    # Select next base URL via round-robin for load balancing
+    base_url = ttl_next_base() or base_url
     ext = os.path.splitext(filename)[1].lower()
     is_video = ext in VIDEO_EXTENSIONS
     is_photo = ext in PHOTO_EXTENSIONS
@@ -372,6 +408,8 @@ def _bot_api_send(base_url, token, chat_id, file_path, caption, filename, progre
 async def send_document_via_api(base_url, token, chat_id, file_path, caption, filename, progress_callback=None,
                                  duration=0, width=0, height=0, thumb=None):
     """Async wrapper around the Bot API upload (runs in a thread)."""
+    # Select next base URL via round-robin for load balancing
+    base_url = ttl_next_base() or base_url
     loop = asyncio.get_event_loop()
     try:
         return await asyncio.wait_for(

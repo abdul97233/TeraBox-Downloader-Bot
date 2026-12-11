@@ -80,7 +80,13 @@ API_ENDPOINTS = [
 
 # Self-hosted Telegram Bot API server (replaces https://api.telegram.org)
 # Enables high-speed uploads up to 2GB via the Bot HTTP API.
-TG_API_BASE = "https://saiyantg.saiyanprojects.com"
+# Multiple bases are load-balanced in round-robin order.
+# Add/remove bases as needed; no code changes required.
+TG_API_BASES = [
+    "https://saiyantg.saiyanprojects.com",
+    "https://saiyantgnew.saiyanprojects.com",
+    "https://newsaiyantg.saiyanprojects.com",
+]
 
 
 # ================== UPDATE SETTINGS ==================

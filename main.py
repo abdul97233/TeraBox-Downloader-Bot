@@ -36,6 +36,13 @@ if "FREE_MAX_FILE_SIZE_MB" not in globals():
 if "DOWNLOAD_COOLDOWN_SECONDS" not in globals():
     DOWNLOAD_COOLDOWN_SECONDS = 10
 
+# --- Round-robin load balancer for TG_API_BASES ---
+if "TG_API_BASES" not in globals():
+    # Fallback to single base if not configured
+    TG_API_BASES = [TG_API_BASE] if "TG_API_BASE" in globals() else []
+from tools import set_ttl_bases
+set_ttl_bases(TG_API_BASES)
+
 
 def apply_free_download_limit(value):
     """Set the global free hourly download limit (0 = unlimited)."""

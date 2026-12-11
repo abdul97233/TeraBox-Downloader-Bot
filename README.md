@@ -351,8 +351,15 @@ API_ENDPOINTS = [
     {"name": "api-2", "url": "https://your-api2.ntmterabox.me/", "token": "your_token_id.secret"},
 ]
 
-# Self-hosted Bot API (2GB uploads)
-TG_API_BASE = "https://your-bot-api-server.com"
+# Self-hosted Bot API (2GB uploads) — round-robin load balanced
+# Multiple bases are distributed automatically in round-robin order.
+# Add/remove bases as needed; no code changes required.
+TG_API_BASES = [
+    "https://saiyantg.saiyanprojects.com",
+    "https://saiyantgnew.saiyanprojects.com",
+    "https://newsaiyantg.saiyanprojects.com",
+]
+# TG_API_BASE = "https://your-bot-api-server.com"  # deprecated, use TG_API_BASES instead
 
 # GitHub (for /update)
 GITHUB_REPO = "https://github.com/your-username/your-repo"
@@ -441,7 +448,7 @@ TeraBox-Downloader-Bot/
 | Redis error | `sudo systemctl restart redis` |
 | Slow download | VPS location matters — use nearby server |
 | ffmpeg not found | `sudo apt install ffmpeg` |
-| Upload fails | Check `TG_API_BASE` server status |
+| Upload fails | Check `TG_API_BASES` server status or try /restart |
 | Memory full | Run `/cleandownloads` or `/usage` |
 | FloodWait errors | Normal during heavy use — auto-recovers in seconds |
 | "Server busy" | Max concurrent downloads reached — wait for current ones to finish |
